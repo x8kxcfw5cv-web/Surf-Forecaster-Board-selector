@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personalized Spot-Aware Surf Decision Guide</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind for Inter font and custom theme -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary-blue': '#007bff', /* Vibrant Ocean Blue */
+                        'primary-dark': '#212529', /* Dark text color */
+                        'good-green': '#28a745', 
+                        'bad-red': '#dc3545',
+                        'caution-orange': '#ffc107', 
+                        'light-bg': '#f8f9fa', 
+                        'card-bg': '#ffffff',
+                        'score-purple': '#6f42c1', /* New color for score */
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            }
+        }
+    </script>
+    <style>
+        /* Custom Styles for Clean Aesthetic */
+        body {
+            background-color: #f8f9fa; /* Light background */
+            font-family: 'Inter', sans-serif;
+            color: #212529; /* Dark text */
+        }
+        .card {
+            background-color: #ffffff; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); /* Soft shadow */
+            transition: transform 0.3s ease-in-out;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+        }
+        input, select {
+            background-color: #f1f5f9; /* Lighter input background */
+            color: #212529;
+            border: 1px solid #e2e8f0;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            transition: border-color 0.3s;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.2);
+        }
+        .surf-button {
+            background-color: #007bff;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            color: white;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+        .surf-button:hover {
+            background-color: #0056b3;
+            transform: translateY(-1px);
+        }
+        .result-box {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .range-bar {
+            height: 8px;
+            border-radius: 4px;
+            position: relative;
+        }
+        .indicator {
+            position: absolute;
+            top: -4px;
+            width: 12px;
+            height: 16px;
+            background-color: #007bff;
+            border-radius: 2px;
+            box-shadow: 0 0 5px rgba(0, 123, 255, 0.6);
+            transform: translateX(-50%);
+            transition: left 0.5s ease-out;
+        }
+        .delete-btn {
+            color: #dc3545;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .delete-btn:hover {
+            color: #a71d2a;
+        }
+    </style>
+</head>
+<body class="p-4 lg:p-10 min-h-screen flex items-start justify-center">
+    
+    <div class="max-w-7xl w-full mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-extrabold text-primary-blue">Personalized Surf Decision Guide</h1>
+            <p class="text-lg text-gray-500 mt-1">Match local forecast conditions to your specific surfboard quiver.</p>
+        </header>
+
+        <!-- PERFECT WAVE PROFILE SECTION (The "Graphs") -->
+        <div class="card p-6 rounded-xl mb-8">
+            <h2 class="text-xl font-bold text-primary-dark border-b border-gray-200 pb-3 mb-4">Perfect Wave Profile for <span id="vizSpotName" class="text-primary-blue">Sandbridge</span></h2>
+            <p class="text-sm text-gray-500 mb-4">The colored bars now show the ideal range (Green) for the selected spot. The blue indicator shows the current forecast value.</p>
+
+            <div class="space-y-6">
+                
+                <!-- Swell Height Visualization -->
+                <div>
+                    <p class="text-sm font-semibold mb-2" id="heightVizTitle">Swell Height: 3.0 - 5.0 ft</p>
+                    <div class="range-bar" id="heightRangeBar">
+                        <div class="indicator" id="heightIndicator"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1" id="heightVizLabels">
+                        <span>0 ft (Too Small)</span>
+                        <span>4.0 ft (Ideal Center)</span>
+                        <span>8.0 ft (Too Big)</span>
+                    </div>
+                </div>
+
+                <!-- Swell Period Visualization -->
+                <div>
+                    <p class="text-sm font-semibold mb-2" id="periodVizTitle">Swell Period: 9 - 12 seconds</p>
+                    <div class="range-bar" id="periodRangeBar">
+                         <div class="indicator" id="periodIndicator"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1" id="periodVizLabels">
+                        <span>4s (Windswell)</span>
+                        <span>10s (Ideal Center)</span>
+                        <span>16s (Long Fetch)</span>
+                    </div>
+                </div>
+
+                <!-- Wind Speed Visualization (Uses Gusts for indicator) -->
+                <div>
+                    <p class="text-sm font-semibold mb-2" id="windVizTitle">Wind Speed (Gusts): 0 - 8 mph</p>
+                    <div class="range-bar" id="windRangeBar">
+                        <div class="indicator" id="windIndicator"></div>
+                    </div>
+                    <div class="flex justify-between text-xs text-gray-500 mt-1" id="windVizLabels">
+                        <span>0 mph (Glassy)</span>
+                        <span>4 mph (Ideal Center)</span>
+                        <span>20 mph (Blown Out)</span>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- MAIN DASHBOARD LAYOUT -->
+        <div class="lg:grid lg:grid-cols-4 gap-8">
+
+            <!-- COLUMN 1: Input Panel (1/4 width) -->
+            <div class="lg:col-span-1 order-2 lg:order-1 mb-8 lg:mb-0 space-y-8">
+                
+                <!-- Forecast Input Card -->
+                <div class="card p-6 rounded-xl space-y-4">
+                    <h2 class="text-xl font-bold border-b border-gray-200 pb-3 text-primary-blue">Input Conditions</h2>
+                    
+                    <form id="decisionForm" class="space-y-4">
+                        
+                        <!-- Surf Spot Selector (UPDATED) -->
+                        <div>
+                            <label for="surfSpot" class="block text-xs font-medium text-gray-600 mb-1">Select Surf Spot</label>
+                            <select id="surfSpot" class="w-full text-sm" required>
+                                <option value="Sandbridge">Sandbridge (Beach Break)</option>
+                                <option value="FirstStreetJetty">First Street Jetty (VB Oceanfront)</option>
+                                <option value="CroatanJetty">Croatan Jetty</option>
+                                <option value="CroatanToPendleton">Croatan to Pendleton (Open Beach)</option>
+                                <option value="NorthEnd80thStreet">North End 80th Street</option>
+                            </select>
+                        </div>
+
+                        <!-- 1. SWELL METRICS -->
+                        <h3 class="text-sm font-semibold text-gray-600 border-t border-gray-200 pt-3 mt-4 mb-2">Swell Metrics</h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label for="swellHeight" class="block text-xs font-medium text-gray-600 mb-1">Swell Height (ft)</label>
+                                <input type="number" id="swellHeight" placeholder="4" step="0.1" class="w-full text-sm" required value="4.0">
+                            </div>
+
+                            <div>
+                                <label for="swellPeriod" class="block text-xs font-medium text-gray-600 mb-1">Swell Period (s)</label>
+                                <input type="number" id="swellPeriod" placeholder="10" step="1" class="w-full text-sm" required value="10">
+                            </div>
+
+                            <div>
+                                <label for="swellDirection" class="block text-xs font-medium text-gray-600 mb-1">Swell Direction (e.g., E/SE)</label>
+                                <input type="text" id="swellDirection" placeholder="E" class="w-full text-sm" required value="E">
+                            </div>
+
+                            <div>
+                                <label for="waveEnergy" class="block text-xs font-medium text-gray-600 mb-1">Wave Energy (kJ)</label>
+                                <input type="number" id="waveEnergy" placeholder="700" step="10" class="w-full text-sm" required value="700">
+                            </div>
+                        </div>
+
+                        <!-- 2. WIND METRICS -->
+                        <h3 class="text-sm font-semibold text-gray-600 border-t border-gray-200 pt-3 mt-4 mb-2">Wind Metrics</h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label for="windSpeed" class="block text-xs font-medium text-gray-600 mb-1">Wind Speed (Sustained mph)</label>
+                                <input type="number" id="windSpeed" placeholder="5" step="1" class="w-full text-sm" required value="5">
+                            </div>
+                            
+                             <div>
+                                <label for="windGusts" class="block text-xs font-medium text-gray-600 mb-1">Wind Gusts (Max mph)</label>
+                                <input type="number" id="windGusts" placeholder="8" step="1" class="w-full text-sm" required value="8">
+                            </div>
+
+                            <div>
+                                <label for="windDirection" class="block text-xs font-medium text-gray-600 mb-1">Wind Angle</label>
+                                <select id="windDirection" class="w-full text-sm" required>
+                                    <option value="W">West (W - Offshore)</option>
+                                    <option value="SW" selected>Southwest (SW - Offshore)</option>
+                                    <option value="NW">Northwest (NW - Offshore)</option>
+                                    <option value="N">North (N - Cross)</option>
+                                    <option value="S">South (S - Cross)</option>
+                                    <option value="NE">Northeast (NE - Onshore)</option>
+                                    <option value="E">East (E - Onshore)</option>
+                                    <option value="SE">Southeast (SE - Onshore)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" class="surf-button w-full">
+                                Analyze Forecast
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- My Quiver Management Card -->
+                <div class="card p-6 rounded-xl space-y-4">
+                    <h2 class="text-xl font-bold border-b border-gray-200 pb-3 text-primary-blue">My Quiver</h2>
+                    
+                    <form id="quiverForm" class="space-y-3">
+                        <p class="text-xs text-gray-500">Define your boards for personalized recommendations.</p>
+                        <input type="text" id="boardName" placeholder="Board Name (e.g., Fish, Longboard)" class="w-full text-sm" required>
+                        <div class="flex space-x-2">
+                            <input type="number" id="minHeight" placeholder="Min Ft" step="0.5" class="w-1/2 text-sm" required min="0.5">
+                            <input type="number" id="maxHeight" placeholder="Max Ft" step="0.5" class="w-1/2 text-sm" required min="1.0">
+                        </div>
+                        <button type="submit" class="w-full text-sm bg-gray-200 text-primary-dark font-semibold py-2 rounded-md hover:bg-gray-300 transition">
+                            Add Board
+                        </button>
+                    </form>
+
+                    <div id="quiverList" class="space-y-2 pt-2">
+                        <!-- Quiver items will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- COLUMN 2: Decision Output Card (3/4 width) -->
+            <div id="decisionOutput" class="lg:col-span-3 order-1 lg:order-2 hidden result-box">
+                <div class="card p-8 rounded-xl space-y-6">
+                    
+                    <h2 class="text-3xl font-extrabold text-center text-primary-dark border-b border-gray-200 pb-4">ASSESSMENT FOR <span id="outputSpotName">SANDBRIDGE</span></h2>
+                    
+                    <!-- Top Row: Decision & Board & Score -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        
+                        <!-- Decision Block -->
+                        <div class="p-4 rounded-lg text-center shadow-md border-4" id="surfDecisionBox">
+                            <p class="text-sm font-semibold text-gray-600 uppercase">Go/No-Go Decision</p>
+                            <p class="text-4xl font-black mt-2" id="surfDecisionText">GO SURF!</p>
+                        </div>
+                        
+                        <!-- Board Recommendation Block (Personalized) -->
+                        <div class="bg-light-bg p-4 rounded-lg text-center shadow-md border-2 border-primary-blue">
+                            <p class="text-sm font-semibold text-gray-600 uppercase">Recommended Board</p>
+                            <p class="text-xl font-extrabold mt-2 text-primary-blue leading-tight" id="boardRecommendationText">The All-Rounder</p>
+                            <p class="text-xs text-gray-500 mt-1" id="boardMatchDetails"></p>
+                        </div>
+
+                        <!-- Wave Score Block (NEW) -->
+                        <div class="p-4 rounded-lg text-center shadow-md border-4 border-score-purple bg-purple-50">
+                            <p class="text-sm font-semibold text-gray-600 uppercase">Surf Quality Index (SQI)</p>
+                            <p class="text-4xl font-black mt-2 text-score-purple leading-none" id="waveScoreValue">8.5</p>
+                            <p class="text-sm font-bold mt-1 text-score-purple" id="waveScoreRating">Excellent</p>
+                        </div>
+
+                    </div>
+
+                    <!-- Condition Details Grid (Key Metric Display) -->
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center pt-4">
+                        <div class="p-3 rounded-lg bg-light-bg border border-gray-200">
+                            <p class="text-2xl font-bold text-primary-dark" id="outputHeight">4.0</p>
+                            <p class="text-xs text-gray-500">Height (ft)</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-light-bg border border-gray-200">
+                            <p class="text-2xl font-bold text-primary-dark" id="outputPeriod">10</p>
+                            <p class="text-xs text-gray-500">Period (s)</p>
+                        </div>
+                         <div class="p-3 rounded-lg bg-light-bg border border-gray-200">
+                            <p class="text-2xl font-bold text-primary-dark" id="outputSwellDir">E</p>
+                            <p class="text-xs text-gray-500">Swell Direction</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-light-bg border border-gray-200">
+                            <p class="text-2xl font-bold text-primary-dark" id="outputEnergy">700 kJ</p>
+                            <p class="text-xs text-gray-500">Energy (kJ)</p>
+                        </div>
+                        <div class="p-3 rounded-lg bg-light-bg border border-gray-200">
+                            <p class="text-2xl font-bold text-primary-dark" id="outputWind">5-8 mph (SW)</p>
+                            <p class="text-xs text-gray-500">Wind/Gusts</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- DATA AND INITIAL SETUP ---
+        
+        let myQuiver = [
+            // High-volume, hybrid/longboard. Great for small, weak waves.
+            { id: 1, name: "NSP Dreamrider (7'2 / 42.4L)", minHeight: 1.0, maxHeight: 4.5 },
+            // Classic fish groveler. Wide and thick for small wave speed.
+            { id: 2, name: "Swallowtail Fish (5'9 / Groveler)", minHeight: 1.5, maxHeight: 5.5 },
+            // Low-volume performance shortboard. Needs steeper, more powerful waves.
+            { id: 3, name: "Firewire El Fuego (5'5 / 24L)", minHeight: 4.0, maxHeight: 8.0 },
+            // Standard performance shortboard volume. Good all-around shortboard.
+            { id: 4, name: "Al Merrick CI (29.7L / Shortboard)", minHeight: 3.5, maxHeight: 7.0 },
+            // Step-up or small gun for bigger surf.
+            { id: 5, name: "Hotwire (6'6 / 25.5L / Step-Up)", minHeight: 5.5, maxHeight: 10.0 }
+        ];
+        let nextBoardId = 6; 
+
+        // Spot-specific rules for accurate SQI calculation and Dynamic Visualization
+        const spotRules = {
+            Sandbridge: {
+                minSurfableHeight: 1.5, maxIdealHeight: 5.0, // Best between 3-5ft
+                idealWind: ['W', 'SW', 'NW'], poorWind: ['E', 'NE', 'SE'], 
+                lowEnergyThreshold: 300, maxEnergyThreshold: 1000,
+                viz: {
+                    height: { idealMin: 3.0, idealMax: 5.0, rangeMin: 0, rangeMax: 8 },
+                    period: { idealMin: 9, idealMax: 12, rangeMin: 4, rangeMax: 16 },
+                    windGusts: { idealMax: 8, rangeMax: 20 },
+                }
+            },
+            FirstStreetJetty: {
+                minSurfableHeight: 2.5, maxIdealHeight: 7.0, // Best between 4-7ft (needs power to wrap)
+                idealWind: ['N', 'NW', 'W'], poorWind: ['E', 'SE', 'S'], 
+                lowEnergyThreshold: 450, maxEnergyThreshold: 1500,
+                viz: {
+                    height: { idealMin: 4.0, idealMax: 7.0, rangeMin: 0, rangeMax: 10 },
+                    period: { idealMin: 8, idealMax: 11, rangeMin: 4, rangeMax: 16 },
+                    windGusts: { idealMax: 10, rangeMax: 25 },
+                }
+            },
+            CroatanJetty: {
+                minSurfableHeight: 2.0, maxIdealHeight: 6.0, // Best 3-6ft (takes slightly less size than 1st St)
+                idealWind: ['W', 'NW', 'SW'], poorWind: ['E', 'NE', 'SE'], 
+                lowEnergyThreshold: 400, maxEnergyThreshold: 1200,
+                viz: {
+                    height: { idealMin: 3.0, idealMax: 6.0, rangeMin: 0, rangeMax: 8 },
+                    period: { idealMin: 9, idealMax: 13, rangeMin: 4, rangeMax: 18 },
+                    windGusts: { idealMax: 8, rangeMax: 20 },
+                }
+            },
+            CroatanToPendleton: {
+                minSurfableHeight: 1.0, maxIdealHeight: 4.5, // Best 2-4.5ft (gets mushy/closed out quickly)
+                idealWind: ['W', 'SW', 'NW'], poorWind: ['E', 'NE', 'SE'], 
+                lowEnergyThreshold: 250, maxEnergyThreshold: 800, // Lower energy needed
+                viz: {
+                    height: { idealMin: 2.0, idealMax: 4.0, rangeMin: 0, rangeMax: 6 },
+                    period: { idealMin: 10, idealMax: 14, rangeMin: 4, rangeMax: 16 },
+                    windGusts: { idealMax: 7, rangeMax: 18 },
+                }
+            },
+            NorthEnd80thStreet: {
+                minSurfableHeight: 3.0, maxIdealHeight: 8.0, // Needs more push (higher minimum) and handles bigger waves
+                idealWind: ['W', 'NW', 'N'], poorWind: ['E', 'SE', 'S'], 
+                lowEnergyThreshold: 600, maxEnergyThreshold: 2000,
+                viz: {
+                    height: { idealMin: 5.0, idealMax: 8.0, rangeMin: 1, rangeMax: 12 },
+                    period: { idealMin: 10, idealMax: 15, rangeMin: 6, rangeMax: 20 },
+                    windGusts: { idealMax: 10, rangeMax: 25 },
+                }
+            },
+        };
+
+        // --- QUIVER MANAGEMENT FUNCTIONS (UNMODIFIED) ---
+
+        function renderQuiver() {
+            const list = document.getElementById('quiverList');
+            list.innerHTML = ''; 
+            
+            if (myQuiver.length === 0) {
+                list.innerHTML = '<p class="text-center text-sm text-gray-400 p-2">No boards added yet!</p>';
+                return;
+            }
+
+            myQuiver.forEach(board => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 bg-light-bg rounded-md border border-gray-200';
+                
+                const displayName = board.name.length > 30 ? board.name.substring(0, 27) + '...' : board.name;
+
+                item.innerHTML = `
+                    <div class="text-sm font-medium text-primary-dark truncate pr-2" title="${board.name}">${displayName}</div>
+                    <div class="text-xs text-gray-500 whitespace-nowrap">${board.minHeight.toFixed(1)} - ${board.maxHeight.toFixed(1)} ft</div>
+                    <button class="delete-btn ml-3" data-id="${board.id}" title="Remove Board">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 7a1 1 0 012 0v7a1 1 0 11-2 0V7zm6 0a1 1 0 11-2 0v7a1 1 0 112 0V7z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                `;
+                list.appendChild(item);
+            });
+
+            list.querySelectorAll('.delete-btn').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    const id = parseInt(e.currentTarget.dataset.id);
+                    myQuiver = myQuiver.filter(board => board.id !== id);
+                    renderQuiver();
+                });
+            });
+        }
+
+        document.getElementById('quiverForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            const name = document.getElementById('boardName').value.trim();
+            const minH = parseFloat(document.getElementById('minHeight').value);
+            const maxH = parseFloat(document.getElementById('maxHeight').value);
+
+            if (name && minH >= 0.5 && maxH > minH) {
+                myQuiver.push({
+                    id: nextBoardId++,
+                    name: name,
+                    minHeight: minH,
+                    maxHeight: maxH,
+                });
+                renderQuiver();
+                document.getElementById('quiverForm').reset();
+            } else {
+                console.error("Invalid board parameters. Max height must be greater than min height, and min height must be at least 0.5 ft.");
+            }
+        });
+
+
+        // --- CORE LOGIC FUNCTIONS ---
+
+        function updateIndicatorPosition(value, min, max, indicatorId) {
+            // Determines where the blue indicator sits on the bar
+            const displayMin = min; 
+            const displayMax = max;
+
+            let percentage = (value - displayMin) / (displayMax - displayMin) * 100;
+            // Clamp the percentage to ensure the indicator stays on the bar
+            percentage = Math.max(0, Math.min(100, percentage));
+
+            document.getElementById(indicatorId).style.left = `${percentage}%`;
+        }
+
+        /**
+         * Calculates the dynamic linear-gradient style for a range bar.
+         * The gradient defines the green (ideal), yellow (caution), and red (poor) zones.
+         */
+        function calculateDynamicGradient(idealMin, idealMax, rangeMin, rangeMax) {
+            if (idealMin === undefined || idealMax === undefined || rangeMin === undefined || rangeMax === undefined) {
+                return 'linear-gradient(to right, #ccc 0%, #ccc 100%)'; // Fallback
+            }
+
+            const totalRange = rangeMax - rangeMin;
+            
+            // Calculate percentage stops for ideal range
+            const idealStartPct = Math.max(0, (idealMin - rangeMin) / totalRange * 100);
+            const idealEndPct = Math.min(100, (idealMax - rangeMin) / totalRange * 100);
+
+            // Set the caution and poor zones relative to the ideal range
+            const cautionMargin = 15; // 15% outside the ideal zone is caution
+            const cautionStartPct = Math.max(0, idealStartPct - cautionMargin);
+            const cautionEndPct = Math.min(100, idealEndPct + cautionMargin);
+
+            // Define colors
+            const red = '#dc3545'; // Bad
+            const yellow = '#ffc107'; // Caution/Fair
+            const green = '#28a745'; // Good/Ideal
+
+            // Build the gradient string
+            return `linear-gradient(to right, 
+                ${red} 0%, 
+                ${red} ${cautionStartPct}%, 
+                ${yellow} ${cautionStartPct}%,
+                ${green} ${idealStartPct}%, 
+                ${green} ${idealEndPct}%, 
+                ${yellow} ${cautionEndPct}%, 
+                ${red} ${cautionEndPct}%,
+                ${red} 100%)`;
+        }
+
+        /**
+         * Updates the visualization bars (text, gradient, and indicators) based on the selected spot.
+         */
+        function updateVisualizations(spotKey) {
+            const rules = spotRules[spotKey].viz;
+            const spotNameDisplay = document.getElementById('surfSpot').options[document.getElementById('surfSpot').selectedIndex].text;
+            document.getElementById('vizSpotName').textContent = spotNameDisplay;
+
+            // --- Read current input values ---
+            const currentHeight = parseFloat(document.getElementById('swellHeight').value) || 0;
+            const currentPeriod = parseFloat(document.getElementById('swellPeriod').value) || 0;
+            const currentWindGusts = parseFloat(document.getElementById('windGusts').value) || 0;
+
+            // --- HEIGHT VIZ ---
+            const h = rules.height;
+            document.getElementById('heightVizTitle').textContent = `Swell Height: ${h.idealMin.toFixed(1)} - ${h.idealMax.toFixed(1)} ft`;
+            document.getElementById('heightRangeBar').style.background = calculateDynamicGradient(h.idealMin, h.idealMax, h.rangeMin, h.rangeMax);
+            document.getElementById('heightVizLabels').innerHTML = `
+                <span>${h.rangeMin.toFixed(1)} ft (Too Small)</span>
+                <span>${((h.idealMin + h.idealMax) / 2).toFixed(1)} ft (Ideal Center)</span>
+                <span>${h.rangeMax.toFixed(1)} ft (Too Big)</span>
+            `;
+            updateIndicatorPosition(currentHeight, h.rangeMin, h.rangeMax, 'heightIndicator'); // FIX: Update indicator on spot change
+
+            // --- PERIOD VIZ ---
+            const p = rules.period;
+            document.getElementById('periodVizTitle').textContent = `Swell Period: ${p.idealMin} - ${p.idealMax} seconds`;
+            document.getElementById('periodRangeBar').style.background = calculateDynamicGradient(p.idealMin, p.idealMax, p.rangeMin, p.rangeMax);
+            document.getElementById('periodVizLabels').innerHTML = `
+                <span>${p.rangeMin}s (Short)</span>
+                <span>${Math.round((p.idealMin + p.idealMax) / 2)}s (Ideal Center)</span>
+                <span>${p.rangeMax}s (Long)</span>
+            `;
+            updateIndicatorPosition(currentPeriod, p.rangeMin, p.rangeMax, 'periodIndicator'); // FIX: Update indicator on spot change
+
+            // --- WIND VIZ (Low values are ideal, so the gradient is flipped/focused on the left) ---
+            const w = rules.windGusts;
+            
+            // For wind, the ideal range is 0 to idealMax. The poor zone starts above idealMax.
+            const idealEndPct = w.idealMax / w.rangeMax * 100;
+            const cautionEndPct = (w.idealMax + 5) / w.rangeMax * 100; // Caution zone extends 5mph past ideal max
+
+            // FIX: Ensure the gradient string is robustly defined for the single-sided metric
+            const green = '#28a745'; // Good/Ideal
+            const yellow = '#ffc107'; // Caution/Fair
+            const red = '#dc3545'; // Bad
+
+            const windGradient = `linear-gradient(to right, 
+                ${green} 0%, 
+                ${green} ${idealEndPct}%,
+                ${yellow} ${idealEndPct}%,
+                ${yellow} ${cautionEndPct}%,
+                ${red} ${cautionEndPct}%,
+                ${red} 100%)`;
+                
+            document.getElementById('windVizTitle').textContent = `Wind Gusts: Below ${w.idealMax} mph (Offshore Preferred)`;
+            document.getElementById('windRangeBar').style.background = windGradient;
+            document.getElementById('windVizLabels').innerHTML = `
+                <span>0 mph (Glassy)</span>
+                <span>${w.idealMax} mph (Max Clean)</span>
+                <span>${w.rangeMax} mph (Blown Out)</span>
+            `;
+            updateIndicatorPosition(currentWindGusts, 0, w.rangeMax, 'windIndicator'); // FIX: Update indicator on spot change
+        }
+
+
+        // --- MAIN DECISION LOGIC ---
+
+        function getBoardRecommendation(height, energy, period, goNoGoStatus) {
+            if (myQuiver.length === 0 || goNoGoStatus.includes("NO SURF")) {
+                return { 
+                    name: goNoGoStatus.includes("NO SURF") ? "Time for Tacos" : "Please Add Boards to Quiver", 
+                    details: "" 
+                };
+            }
+            
+            let bestMatch = null;
+            let bestScore = -Infinity;
+
+            myQuiver.forEach(board => {
+                // 1. Initial Suitability Check (Must be within 20% tolerance of range)
+                const minTol = board.minHeight * 0.8;
+                const maxTol = board.maxHeight * 1.2;
+
+                if (height < minTol || height > maxTol) {
+                    return; 
+                }
+
+                // 2. Calculate the difference score (closer to the center of the range is better)
+                const centerHeight = (board.minHeight + board.maxHeight) / 2;
+                const heightDiff = Math.abs(height - centerHeight);
+                
+                let score = 100 - (heightDiff * 10); 
+
+                // 3. Adjust for wave quality (period/energy)
+                if (period >= 10 && height >= board.minHeight) {
+                    if (board.maxHeight > 6.0) score += 15; 
+                } else if (period < 7 && height < 3.0) {
+                    if (board.maxHeight <= 5.5) score += 15;
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMatch = board;
+                }
+            });
+
+            if (bestMatch) {
+                const idealRange = `${bestMatch.minHeight.toFixed(1)} - ${bestMatch.maxHeight.toFixed(1)} ft`;
+                let detailText = `Ideal for ${idealRange} waves.`;
+                
+                if (height > bestMatch.maxHeight * 1.05) {
+                    detailText = `Conditions are slightly ABOVE this board's comfort zone (${bestMatch.maxHeight.toFixed(1)}ft max). Be careful!`;
+                } else if (height < bestMatch.minHeight * 0.95) {
+                    detailText = `Conditions are slightly BELOW this board's effective range (${bestMatch.minHeight.toFixed(1)}ft min). You might need more paddle power.`;
+                } else {
+                    detailText = 'Perfectly matched for current swell height.';
+                }
+
+                return { 
+                    name: bestMatch.name, 
+                    details: detailText 
+                };
+            } else {
+                const minQuiver = Math.min(...myQuiver.map(b => b.minHeight));
+                const maxQuiver = Math.max(...myQuiver.map(b => b.maxHeight));
+
+                let message = `Current height (${height.toFixed(1)}ft) is outside your quiver's range (${minQuiver.toFixed(1)} - ${maxQuiver.toFixed(1)} ft).`;
+                if (height < minQuiver) {
+                    message = `Too small for your smallest board (${minQuiver.toFixed(1)}ft min).`;
+                } else if (height > maxQuiver) {
+                    message = `Too big for your biggest board (${maxQuiver.toFixed(1)}ft max)! Be extremely careful.`;
+                }
+
+                return { 
+                    name: "No Optimal Board Match", 
+                    details: message 
+                };
+            }
+        }
+        
+        /**
+         * Calculates a Surf Quality Index (SQI) from 0 to 10 based on input conditions.
+         */
+        function calculateWaveScore(height, period, windSpeed, windGusts, energy, windDirection, rules) {
+            let score = 0;
+
+            // --- 1. Wind Score (40% Weight) ---
+            let windScore = 0;
+            const isIdealWind = rules.idealWind.includes(windDirection);
+            const isPoorWind = rules.poorWind.includes(windDirection);
+            const chopFactor = windGusts; 
+
+            if (chopFactor <= 6) {
+                windScore = 10; 
+            } else if (chopFactor <= 10 && isIdealWind) {
+                windScore = 9; 
+            } else if (chopFactor <= 10 && !isPoorWind) {
+                windScore = 7; 
+            } else if (chopFactor <= 15 && isIdealWind) {
+                windScore = 8; 
+            } else if (chopFactor <= 15 && isPoorWind) {
+                windScore = 4; 
+            } else if (chopFactor <= 20 && isIdealWind) {
+                windScore = 6; 
+            } else if (chopFactor > 20 && isPoorWind) {
+                windScore = 1; 
+            } else {
+                windScore = 5; 
+            }
+            score += windScore * 0.40;
+
+
+            // --- 2. Period Score (30% Weight) ---
+            let periodScore = 0;
+            const pViz = rules.viz.period;
+            if (period >= pViz.idealMin && period <= pViz.idealMax) {
+                periodScore = 10;
+            } else if (period >= pViz.idealMin - 2 && period <= pViz.idealMax + 2) {
+                periodScore = 8; 
+            } else if (period > pViz.idealMax + 2) {
+                periodScore = 5; 
+            } else if (period >= 5) {
+                periodScore = 4; 
+            } else {
+                periodScore = 1;
+            }
+            score += periodScore * 0.30;
+
+
+            // --- 3. Height Score (20% Weight) ---
+            let heightScore = 0;
+            const idealCenter = (rules.minSurfableHeight + rules.maxIdealHeight) / 2;
+
+            if (height >= idealCenter - 1 && height <= idealCenter + 1) {
+                heightScore = 10; 
+            } else if (height >= rules.minSurfableHeight && height <= rules.maxIdealHeight) {
+                heightScore = 8; 
+            } else if (height > rules.maxIdealHeight * 1.2) {
+                heightScore = 4; 
+            } else if (height < rules.minSurfableHeight * 0.8) {
+                heightScore = 2; 
+            } else {
+                heightScore = 6; 
+            }
+            score += heightScore * 0.20;
+
+            // --- 4. Energy Score (10% Weight) ---
+            let energyScore = 0;
+            if (energy >= rules.lowEnergyThreshold * 1.2 && energy <= rules.maxEnergyThreshold * 0.8) {
+                energyScore = 10; 
+            } else if (energy > rules.maxEnergyThreshold) {
+                energyScore = 6; 
+            } else if (energy >= rules.lowEnergyThreshold) {
+                energyScore = 8; 
+            } else {
+                energyScore = 3; 
+            }
+            score += energyScore * 0.10;
+
+            // Final clamping and formatting
+            const finalScore = Math.min(10.0, Math.max(0.0, score));
+            return finalScore.toFixed(1);
+        }
+
+        function getScoreRating(score) {
+            const s = parseFloat(score);
+            if (s >= 9.0) return "EPIC!";
+            if (s >= 7.5) return "Excellent";
+            if (s >= 6.0) return "Good";
+            if (s >= 4.0) return "Fair";
+            if (s >= 2.0) return "Poor";
+            return "Flat/Terrible";
+        }
+
+
+        // --- EVENT HANDLERS ---
+        
+        document.getElementById('surfSpot').addEventListener('change', function() {
+            // When the spot changes, update the visuals (ranges and indicator positions)
+            updateVisualizations(this.value); 
+            
+            // Then run the decision logic for the new spot rules
+            document.getElementById('decisionForm').dispatchEvent(new Event('submit'));
+        });
+
+
+        document.getElementById('decisionForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            // 1. Get Inputs and Spot Rules
+            const spotKey = document.getElementById('surfSpot').value;
+            const spotNameDisplay = document.getElementById('surfSpot').options[document.getElementById('surfSpot').selectedIndex].text;
+            const rules = spotRules[spotKey];
+
+            const height = parseFloat(document.getElementById('swellHeight').value);
+            const period = parseFloat(document.getElementById('swellPeriod').value);
+            const windSpeed = parseFloat(document.getElementById('windSpeed').value);
+            const windGusts = parseFloat(document.getElementById('windGusts').value); 
+            const windDirection = document.getElementById('windDirection').value;
+            const energy = parseFloat(document.getElementById('waveEnergy').value);
+            const swellDirectionInput = document.getElementById('swellDirection').value.toUpperCase().trim();
+            
+            let decision = "GO SURF!";
+            let decisionColor = 'good-green'; 
+
+            // --- 2. UPDATE INDICATORS & WAVE SCORE ---
+            // Update indicator positions based on user input, using the current spot's rules for range
+            updateIndicatorPosition(height, rules.viz.height.rangeMin, rules.viz.height.rangeMax, 'heightIndicator');
+            updateIndicatorPosition(period, rules.viz.period.rangeMin, rules.viz.period.rangeMax, 'periodIndicator');
+            updateIndicatorPosition(windGusts, 0, rules.viz.windGusts.rangeMax, 'windIndicator'); 
+            
+            const waveScore = calculateWaveScore(height, period, windSpeed, windGusts, energy, windDirection, rules);
+            const waveRating = getScoreRating(waveScore);
+
+
+            // --- 3. GO/NO-GO DECISION LOGIC ---
+            const isPoorWind = rules.poorWind.includes(windDirection);
+            
+            // Checks using the spot's rules
+            if (height < rules.minSurfableHeight * 0.9) {
+                decision = "NO SURF - Too Small";
+                decisionColor = 'bad-red';
+            } else if (height > rules.maxIdealHeight * 1.2 || energy > rules.maxEnergyThreshold * 1.5) {
+                decision = "NO SURF - Too Dangerous/Messy";
+                decisionColor = 'bad-red';
+            } else if (windGusts > 20 && isPoorWind) {
+                decision = "NO SURF - Blown Out & Choppy";
+                decisionColor = 'bad-red';
+            } else if (windGusts > 25) {
+                decision = "NO SURF - Extreme Wind";
+                decisionColor = 'bad-red';
+            } else if ((windGusts > 10 && isPoorWind) || (windSpeed > 15 && isPoorWind)) {
+                if (!decision.includes("NO SURF")) {
+                    decision = "CAUTION - Choppy/Poor Angle";
+                    decisionColor = 'caution-orange';
+                }
+            }
+
+
+            // --- 4. PERSONALIZED BOARD RECOMMENDATION ---
+            const boardRec = getBoardRecommendation(height, energy, period, decision);
+            
+            // --- 5. UPDATE UI ---
+            const output = document.getElementById('decisionOutput');
+            const decisionBox = document.getElementById('surfDecisionBox');
+            const decisionText = document.getElementById('surfDecisionText');
+            const boardText = document.getElementById('boardRecommendationText');
+            const boardDetails = document.getElementById('boardMatchDetails');
+
+            // Update Header
+            document.getElementById('outputSpotName').textContent = spotNameDisplay.toUpperCase();
+
+            // Update Key Metrics
+            document.getElementById('outputHeight').textContent = height.toFixed(1) + ' ft';
+            document.getElementById('outputPeriod').textContent = period.toFixed(0) + ' s';
+            document.getElementById('outputSwellDir').textContent = swellDirectionInput; 
+            document.getElementById('outputEnergy').textContent = `${energy.toFixed(0)} kJ`; 
+            document.getElementById('outputWind').textContent = `${windSpeed.toFixed(0)}-${windGusts.toFixed(0)} mph (${windDirection})`;
+
+            // Update Wave Score
+            document.getElementById('waveScoreValue').textContent = waveScore;
+            document.getElementById('waveScoreRating').textContent = waveRating;
+
+            // Update Decision Display Color and Text
+            let decisionClass = '';
+            if (decisionColor === 'bad-red') {
+                 decisionClass = 'text-bad-red border-bad-red bg-red-50';
+            } else if (decisionColor === 'good-green') {
+                 decisionClass = 'text-good-green border-good-green bg-green-50';
+            } else {
+                 decisionClass = 'text-caution-orange border-caution-orange bg-yellow-50';
+            }
+            
+            decisionBox.className = `p-4 rounded-lg text-center shadow-md border-4 ${decisionClass}`;
+            decisionText.className = `text-4xl font-black mt-2 ${decisionClass.split(' ')[0]}`;
+
+            decisionText.textContent = decision;
+            boardText.textContent = boardRec.name;
+            boardDetails.textContent = boardRec.details;
+
+            output.classList.remove('hidden');
+        });
+
+        // Initialize on load
+        document.addEventListener('DOMContentLoaded', () => {
+            renderQuiver();
+            // 1. Set the initial visualizations for the default spot (Sandbridge)
+            updateVisualizations('Sandbridge'); 
+            
+            // 2. Run the initial forecast analysis once the page loads with default values
+            document.getElementById('decisionForm').dispatchEvent(new Event('submit'));
+        });
+    </script>
+</body>
+</html>
